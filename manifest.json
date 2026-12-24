@@ -1,0 +1,36 @@
+{
+  "name": "ApnaSuhil Chat",
+  "short_name": "ApnaSuhil",
+  "description": "Fast private WhatsApp-style chat with Mobile OTP & Admin Approval, Groups, Status Stories, Live Camera, Files, Voice Notes, Theme Studio & Beauty-Filter Video Calling.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#091b1a",
+  "theme_color": "#0d9488",
+  "lang": "hi-IN",
+  "categories": [
+    "social",
+    "communication",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="hi" data-theme="crystal-light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d9488" id="meta-theme-color">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ApnaSuhil Chat">
+  <title>ApnaSuhil Chat — Private Chat, OTP &amp; Video Calls</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
+
+  <div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
+
+  <!-- ==================== 4-DIGIT APP LOCK PIN OVERLAY ==================== -->
+  <div id="pin-lock-overlay" class="hidden">
+    <div class="pin-card">
+      <img src="./icons/icon-192.png" alt="Logo" style="width:62px;height:62px;border-radius:18px;margin-bottom:10px;">
+      <h2 style="margin:0 0 4px;">App Locked</h2>
+      <p style="margin:0;font-size:13px;opacity:0.8;" id="pin-msg">Apna 4-digit PIN daalein</p>
+      <div class="pin-dots" id="pin-dots">
+        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+      </div>
+      <div class="pin-pad" id="pin-pad">
+        <button type="button" class="pin-key" data-k="1">1</button>
+        <button type="button" class="pin-key" data-k="2">2</button>
+        <button type="button" class="pin-key" data-k="3">3</button>
+        <button type="button" class="pin-key" data-k="4">4</button>
+        <button type="button" class="pin-key" data-k="5">5</button>
+        <button type="button" class="pin-key" data-k="6">6</button>
+        <button type="button" class="pin-key" data-k="7">7</button>
+        <button type="button" class="pin-key" data-k="8">8</button>
+        <button type="button" class="pin-key" data-k="9">9</button>
+        <button type="button" class="pin-key" data-k="clr" style="font-size:13px;">Clear</button>
+        <button type="button" class="pin-key" data-k="0">0</button>
+        <button type="button" class="pin-key" data-k="del">⌫</button>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-pin-logout" style="margin-top:18px;color:#fff;border-color:rgba(255,255,255,0.25);">Logout</button>
+    </div>
+  </div>
+
+  <!-- ==================== AUTH / OTP LOGIN VIEW (NO SERVER URL SHOWN!) ==================== -->
+  <section id="auth-view">
+    <div class="auth-card glass-strong">
+      <div class="auth-top-bar">
+        <span class="secure-pill">🔒 <span data-i18n="secureVerified">Private &amp; Verified</span></span>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <button class="icon-btn" id="btn-auth-theme" type="button" title="Theme Studio" aria-label="Theme Studio">🎨</button>
+          <button class="btn btn-secondary btn-sm" id="btn-auth-lang" type="button">EN</button>
+        </div>
+      </div>
+
+      <div class="auth-brand">
+        <img src="./icons/icon-192.png" alt="ApnaSuhil Chat Logo" class="auth-logo">
+        <div>
+          <h1 id="auth-app-name">ApnaSuhil Chat</h1>
+          <p id="auth-tagline">Private Chat · Files · Beauty Video Calls</p>
+        </div>
+      </div>
+
+      <!-- Auth Tabs (Mobile OTP is default for new users!) -->
+      <div class="auth-tabs" id="auth-tabs" role="tablist">
+        <button class="auth-tab active" id="tab-otp" type="button" data-i18n="tabOtpLogin">📱 Mobile OTP</button>
+        <button class="auth-tab" id="tab-login" type="button" data-i18n="tabPassLogin">🔑 Password</button>
+        <button class="auth-tab hidden" id="tab-setup" type="button" data-i18n="firstSetup">Admin Setup</button>
+      </div>
+
+      <div id="auth-error" class="auth-error hidden"></div>
+
+      <!-- 1. Mobile Number + OTP Form -->
+      <form id="form-otp" autocomplete="off">
+        <div id="otp-step-phone">
+          <div class="field">
+            <label for="otp-name" data-i18n="yourName">आपका नाम (नए यूज़र के लिए)</label>
+            <input id="otp-name" type="text" placeholder="e.g. Rahul Sharma">
+          </div>
+          <div class="field">
+            <label for="otp-phone" data-i18n="mobileNumber">मोबाइल नंबर (10 अंक)</label>
+            <div class="phone-input-group">
+              <input id="otp-cc" class="cc-box" type="text" value="+91" maxlength="4" aria-label="Country code">
+              <input id="otp-phone" type="tel" inputmode="numeric" maxlength="10" required placeholder="9876543210">
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" type="button" id="btn-send-otp" data-i18n="sendOtpBtn">OTP भेजें →</button>
+        </div>
+
+        <div id="otp-step-verify" class="hidden">
+          <div class="otp-hint-box" id="otp-hint-box">OTP bheja gaya hai...</div>
+          <div class="field">
+            <label for="otp-code" data-i18n="enterOtp">6-अंकों का OTP डालें</label>
+            <input id="otp-code" class="otp-input-big" type="text" inputmode="numeric" maxlength="6" placeholder="••••••">
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" id="btn-verify-otp" data-i18n="verifyOtpBtn">✓ OTP Verify &amp; Login</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-otp-change-num">← Number Badlein</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-otp-resend">Resend OTP</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- 2. Existing Username/Password Login (Admin & Password Users) -->
+      <form id="form-login" class="hidden" autocomplete="on">
+        <div class="field">
+          <label for="login-username" data-i18n="username">यूज़रनेम या मोबाइल</label>
+          <input id="login-username" type="text" autocomplete="username" autocapitalize="none" required placeholder="e.g. admin">
+        </div>
+        <div class="field">
+          <label for="login-password" data-i18n="password">पासवर्ड</label>
+          <input id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="btn-login-submit" data-i18n="loginBtn">लॉगिन करें</button>
+      </form>
+
+      <!-- 3. First-Time Admin Setup (shown only when backend has 0 admins) -->
+      <form id="form-setup" class="hidden" autocomplete="off">
+        <div class="field"><label data-i18n="fullName">पूरा नाम (Admin)</label><input id="setup-name" type="text" required placeholder="Suhil Kumar"></div>
+        <div class="field-row">
+          <div class="field"><label data-i18n="username">यूज़रनेम</label><input id="setup-username" type="text" autocapitalize="none" required placeholder="admin"></div>
+          <div class="field"><label data-i18n="phoneOptional">मोबाइल</label><input id="setup-phone" type="tel" placeholder="9876543210"></div>
+        </div>
+        <div class="field"><label data-i18n="passwordMin">पासवर्ड (min 4)</label><input id="setup-password" type="password" required minlength="4" placeholder="••••••••"></div>
+        <button class="btn btn-primary btn-block" type="submit" id="btn-setup-submit" data-i18n="createAdminBtn">Admin अकाउंट बनाएं</button>
+      </form>
+
+      <!-- 4. Pending Admin Approval Waiting Screen -->
+      <div id="pending-box" class="pending-box hidden">
+        <div class="pending-ring">⏳</div>
+        <h3 data-i18n="pendingTitle">Admin Approval Pending</h3>
+        <div class="pending-chip">● <span id="pending-phone-chip">+91...</span></div>
+        <p id="pending-msg" data-i18n="pendingDesc">Aapka OTP verify ho gaya hai! Admin ke paas approval message bhej diya gaya hai. Jaise hi Admin Approve karenge, yeh screen apne aap chat mein khul jayegi.</p>
+        <div style="display:flex;gap:8px;justify-content:center;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-check-approval-now">↻ Check Status</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-pending">← Back</button>
+        </div>
+        <button type="button" class="btn btn-success btn-sm hidden" id="btn-demo-approve-self" style="margin-top:10px;">✅ Demo: Simulate Admin Approval</button>
+      </div>
+
+      <div id="auth-demo-wrap">
+        <div class="auth-divider" data-i18n="orPreview">या तुरंत टेस्ट करें</div>
+        <button class="btn btn-secondary btn-block" id="btn-demo-mode" type="button" data-i18n="demoBtn">✨ ऑफलाइन डेमो मोड खोलें</button>
+      </div>
+
+      <div class="auth-credit" id="auth-credit">ApnaSuhil Digital Point © 2026</div>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN APP VIEW ==================== -->
+  <section id="app-view" class="hidden">
+    <div class="app-shell" id="app-shell">
+      <!-- SIDEBAR -->
+      <aside class="sidebar glass">
+        <header class="sidebar-header">
+          <div class="me-chip" id="btn-open-profile" title="Profile &amp; Settings">
+            <div class="avatar sm" id="me-avatar">S<span class="online-badge"></span></div>
+            <div class="me-meta">
+              <div class="me-name" id="me-name">User</div>
+              <div class="me-status"><span class="status-dot ok" id="me-net-dot"></span><span id="me-status-text">Online</span></div>
+            </div>
+          </div>
+          <div class="sidebar-actions">
+            <button class="icon-btn" id="btn-new-group" type="button" title="New Group Chat" aria-label="New Group">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+            </button>
+            <button class="icon-btn hidden" id="btn-admin-panel" type="button" title="Admin Control Panel" aria-label="Admin Panel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 9.7-8 11-4.5-1.3-8-6-8-11V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+              <span class="notif-badge hidden" id="admin-pending-badge">0</span>
+            </button>
+            <button class="icon-btn" id="btn-open-themes" type="button" title="Theme Studio" aria-label="Theme Studio">🎨</button>
+            <button class="icon-btn" id="btn-toggle-lang" type="button" title="Hindi / English" style="font-size:11.5px;font-weight:800;">EN</button>
+            <button class="icon-btn" id="btn-toggle-sound" type="button" title="Mute / Unmute">🔔</button>
+          </div>
+        </header>
+
+        <div id="net-banner" class="net-banner hidden">
+          <span id="net-banner-text">Offline mode</span>
+          <button class="btn btn-sm btn-secondary" id="btn-banner-action" type="button" style="padding:3px 8px;font-size:11px;">Retry</button>
+        </div>
+
+        <div id="admin-approval-banner" class="net-banner approval hidden">
+          <span id="admin-approval-banner-text">🔔 Pending OTP approvals</span>
+          <span style="font-weight:800;">Open →</span>
+        </div>
+
+        <div class="search-wrap">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="sidebar-search" type="search" placeholder="चैट, ग्रुप या दोस्त खोजें..." data-i18n-ph="searchPh">
+          </div>
+        </div>
+
+        <div class="filter-chips" id="filter-chips">
+          <button type="button" class="filter-chip active" data-filter="all">All</button>
+          <button type="button" class="filter-chip" data-filter="unread">Unread</button>
+          <button type="button" class="filter-chip" data-filter="groups">Groups</button>
+          <button type="button" class="filter-chip" data-filter="pinned">Pinned</button>
+          <button type="button" class="filter-chip" data-filter="archived">Archived</button>
+          <button type="button" class="filter-chip" data-filter="tag:Repair">Repair</button>
+          <button type="button" class="filter-chip" data-filter="tag:CSC">CSC</button>
+          <button type="button" class="filter-chip" data-filter="tag:VIP">VIP</button>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Main Navigation">
+          <button class="nav-tab active" data-tab="chats" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span data-i18n="tabChats">चैट्स</span>
+          </button>
+          <button class="nav-tab" data-tab="status" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" stroke-dasharray="14 6"/><circle cx="12" cy="12" r="3.5"/></svg>
+            <span data-i18n="tabStatus">स्टेटस</span>
+          </button>
+          <button class="nav-tab" data-tab="contacts" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            <span data-i18n="tabContacts">दोस्त</span>
+          </button>
+          <button class="nav-tab" data-tab="calls" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <span data-i18n="tabCalls">कॉल्स</span>
+          </button>
+          <button class="nav-tab" data-tab="starred" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span data-i18n="tabStarred">स्टार</span>
+          </button>
+        </nav>
+
+        <div id="sidebar-list" class="sidebar-list"></div>
+
+        <footer class="sidebar-footer">
+          <span id="footer-brand">ApnaSuhil Digital Point © 2026</span>
+          <button id="btn-install-pwa" class="btn btn-sm btn-secondary hidden" type="button" style="padding:3px 9px;font-size:11px;">📲 Install</button>
+        </footer>
+      </aside>
+
+      <!-- MAIN CHAT PANEL -->
+      <main class="chat-panel glass" id="chat-panel">
+        <div id="drop-overlay" class="drop-overlay hidden">📎 Files / Photos yahan drop karein!</div>
+
+        <div id="chat-welcome" class="chat-welcome">
+          <img src="./icons/icon-192.png" alt="ApnaSuhil Chat">
+          <h2 id="welcome-title">ApnaSuhil Chat</h2>
+          <p id="welcome-subtitle" data-i18n="welcomeSub">चैट शुरू करने के लिए बाईं ओर से किसी दोस्त, क्लाइंट या ग्रुप को चुनें। मैसेज ऑनलाइन और ऑफलाइन दोनों मोड में सुरक्षित और तेज़ सिंक होते हैं।</p>
+          <div class="feature-pills">
+            <span class="feature-pill">📱 Mobile OTP + Approval</span>
+            <span class="feature-pill">✨ Beauty Filter Video Call</span>
+            <span class="feature-pill">👥 Groups &amp; Broadcast</span>
+            <span class="feature-pill">⭕ 24h Status Stories</span>
+            <span class="feature-pill">🎤 Speed Voice Notes</span>
+            <span class="feature-pill">⚡ Slash Quick Replies</span>
+            <span class="feature-pill">🔒 4-Digit App Lock</span>
+            <span class="feature-pill">🎨 8 Themes + Studio</span>
+          </div>
+        </div>
+
+        <div id="chat-active" class="chat-active hidden">
+          <header class="chat-header">
+            <button class="icon-btn back-btn" id="btn-back-list" type="button" aria-label="Back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+            </button>
+            <div class="chat-peer" id="btn-open-peer-info">
+              <div class="avatar sm" id="peer-avatar">?</div>
+              <div class="chat-peer-info">
+                <div class="chat-peer-name" id="peer-name">Contact</div>
+                <div class="chat-peer-status" id="peer-status">Offline</div>
+              </div>
+            </div>
+            <div class="chat-header-actions">
+              <button class="icon-btn" id="btn-voice-call" type="button" title="Voice Call">📞</button>
+              <button class="icon-btn" id="btn-video-call" type="button" title="Video Call (Beauty FX)">📹</button>
+              <button class="icon-btn" id="btn-chat-search" type="button" title="Search">🔍</button>
+              <button class="icon-btn" id="btn-chat-pin-thread" type="button" title="Pin / Unpin Chat">📌</button>
+              <button class="icon-btn" id="btn-chat-theme" type="button" title="Theme Studio">🎨</button>
+            </div>
+          </header>
+
+          <div id="pinned-bar" class="pinned-bar hidden">
+            <span>📌</span>
+            <div class="pinned-bar-text" id="pinned-bar-text">Pinned message</div>
+            <button type="button" class="icon-btn" id="btn-unpin-banner" style="width:24px;height:24px;font-size:12px;">✕</button>
+          </div>
+
+          <div id="chat-search-bar" class="chat-search-bar hidden">
+            <input id="chat-search-input" type="search" placeholder="इस चैट में खोजें..." data-i18n-ph="searchChatPh">
+            <button class="icon-btn" id="btn-close-chat-search" type="button">✕</button>
+          </div>
+
+          <div class="messages-stage">
+            <div class="wallpaper-layer" id="wallpaper-layer"></div>
+            <div class="wallpaper-pattern" id="wallpaper-pattern" data-pattern="doodles"></div>
+            <div class="wallpaper-dim" id="wallpaper-dim"></div>
+            <div id="messages-scroll" class="messages-scroll"></div>
+            <button id="scroll-bottom-btn" class="scroll-bottom-btn hidden" type="button" aria-label="Scroll down">↓</button>
+          </div>
+
+          <div id="reply-bar" class="reply-bar hidden">
+            <div class="reply-bar-text">
+              <div class="reply-bar-title" id="reply-bar-title">Replying</div>
+              <div class="reply-bar-body" id="reply-bar-body"></div>
+            </div>
+            <button class="icon-btn" id="btn-cancel-reply" type="button">✕</button>
+          </div>
+
+          <div id="slash-popover" class="slash-popover glass-strong hidden"></div>
+
+          <div id="attach-popover" class="popover glass-strong hidden">
+            <div class="attach-grid">
+              <button class="attach-item" id="att-camera" type="button"><span class="attach-icon" style="background:linear-gradient(135deg,#ec4899,#db2777);">📷</span><span>Camera</span></button>
+              <button class="attach-item" id="att-photo" type="button"><span class="attach-icon" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);">🖼️</span><span>Photos</span></button>
+              <button class="attach-item" id="att-video" type="button"><span class="attach-icon" style="background:linear-gradient(135deg,#f43f5e,#be123c);">🎬</span><span>Video</span></button>
+              <button class="attach-item" id="att-doc" type="button"><span class="attach-icon" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);">📄</span><span>Files</span></button>
+              <button class="attach-item" id="att-location" type="button"><span class="attach-icon" style="background:linear-gradient(135deg,#10b981,#047857);">📍</span><span>Location</span></button>
+              <button class="attach-item" id="att-voice" type="button"><span class="attach-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);">🎤</span><span>Voice Note</span></button>
+            </div>
+          </div>
+
+          <div id="emoji-popover" class="popover emoji-popover glass-strong hidden">
+            <div class="emoji-cats" id="emoji-cats"></div>
+            <div class="emoji-grid" id="emoji-grid"></div>
+          </div>
+
+          <input type="file" id="input-photo-file" accept="image/*" multiple class="hidden">
+          <input type="file" id="input-video-file" accept="video/*" class="hidden">
+          <input type="file" id="input-camera-fallback" accept="image/*" capture="environment" class="hidden">
+          <input type="file" id="input-doc-file" accept="*/*" multiple class="hidden">
+          <input type="file" id="input-dp-file" accept="image/*" class="hidden">
+          <input type="file" id="input-status-file" accept="image/*" class="hidden">
+          <input type="file" id="input-wallpaper-file" accept="image/*" class="hidden">
+          <input type="file" id="input-theme-import" accept="application/json,.json" class="hidden">
+          <input type="file" id="input-backup-import" accept="application/json,.json" class="hidden">
+
+          <div class="composer">
+            <button class="icon-btn" id="btn-attach" type="button" title="Attach">📎</button>
+            <div class="composer-input-wrap" id="composer-input-wrap">
+              <button class="icon-btn" id="btn-emoji" type="button" style="width:32px;height:32px;margin-left:-4px;">😊</button>
+              <textarea id="msg-input" rows="1" placeholder="मैसेज लिखें या / type karein..." data-i18n-ph="msgPh"></textarea>
+              <button class="icon-btn" id="btn-quick-cam" type="button" title="Camera" style="width:32px;height:32px;">📷</button>
+            </div>
+            <div id="recording-bar" class="recording-bar hidden">
+              <span class="rec-dot"></span>
+              <span class="rec-timer" id="rec-timer">00:00</span>
+              <span class="rec-hint">Recording...</span>
+              <button class="icon-btn danger" id="btn-rec-cancel" type="button">🗑️</button>
+            </div>
+            <button class="send-btn" id="btn-send-or-mic" type="button" aria-label="Send">
+              <svg id="icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+              <svg id="icon-send" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ==================== MINIMIZED FLOATING CALL BAR ==================== -->
+  <div id="mini-call-bar" class="mini-call-bar hidden">
+    <span>📞</span>
+    <span id="mini-call-text">Active Call · 00:00</span>
+    <button type="button" id="btn-mini-hangup" style="background:#ef4444;color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:800;">End</button>
+  </div>
+
+  <!-- ==================== CONTEXT MENU ==================== -->
+  <div id="ctx-menu" class="ctx-menu glass-strong hidden">
+    <div class="ctx-reacts" id="ctx-reacts">
+      <button type="button" data-emoji="👍">👍</button>
+      <button type="button" data-emoji="❤️">❤️</button>
+      <button type="button" data-emoji="😂">😂</button>
+      <button type="button" data-emoji="😮">😮</button>
+      <button type="button" data-emoji="😢">😢</button>
+      <button type="button" data-emoji="🙏">🙏</button>
+    </div>
+    <button class="ctx-item" data-act="reply" type="button">↩️ Reply</button>
+    <button class="ctx-item" data-act="edit" type="button">✏️ Edit Message</button>
+    <button class="ctx-item" data-act="copy" type="button">📋 Copy</button>
+    <button class="ctx-item" data-act="star" type="button">⭐ Star</button>
+    <button class="ctx-item" data-act="pin" type="button">📌 Pin / Unpin</button>
+    <button class="ctx-item" data-act="info" type="button">ℹ️ Message Info</button>
+    <button class="ctx-item" data-act="forward" type="button">↪️ Forward</button>
+    <button class="ctx-item" data-act="delete-me" type="button">🙈 Delete for me</button>
+    <button class="ctx-item danger" data-act="delete" type="button">🗑️ Delete for everyone</button>
+  </div>
+
+  <!-- ==================== PRO VIDEO / VOICE CALL OVERLAY (WITH BEAUTY FILTER!) ==================== -->
+  <div id="call-overlay" class="call-overlay hidden">
+    <video id="remote-video" autoplay playsinline></video>
+    <audio id="remote-audio" autoplay playsinline></audio>
+    <video id="local-video" autoplay playsinline muted></video>
+    <div class="call-reactions-stage" id="call-reactions-stage"></div>
+
+    <div class="call-hdr-bar">
+      <div class="call-pill-info">
+        <span class="sig-bars good" id="call-sig-bars"><span></span><span></span><span></span></span>
+        <span id="call-quality-text">HD</span>
+        <span id="call-rtt-text" style="opacity:0.75;"></span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span class="rec-badge hidden" id="call-rec-badge">● REC</span>
+        <button type="button" class="call-btn" id="btn-call-minimize" style="width:36px;height:36px;font-size:15px;" title="Minimize &amp; Chat">↙</button>
+      </div>
+    </div>
+
+    <div class="call-top" id="call-top-card">
+      <div class="call-type-badge" id="call-type-badge">VOICE CALL</div>
+      <div class="avatar xl" id="call-avatar" style="margin:0 auto;">?</div>
+      <div class="call-name" id="call-peer-name">Caller</div>
+      <div class="call-status-text" id="call-status-text">Calling...</div>
+    </div>
+
+    <div class="call-bottom">
+      <!-- Beauty Filter & Video FX Drawer -->
+      <div id="fx-drawer" class="fx-drawer hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:13.5px;">✨ Beauty Filter &amp; Video Studio</strong>
+          <button type="button" id="btn-close-fx" style="color:#fff;font-size:16px;">✕</button>
+        </div>
+        <div class="fx-group-label">Beauty Smooth &amp; Glow</div>
+        <div class="fx-chips" id="fx-beauty-chips">
+          <button type="button" class="fx-chip active" data-beauty="off">Off</button>
+          <button type="button" class="fx-chip" data-beauty="natural">Natural</button>
+          <button type="button" class="fx-chip" data-beauty="glow">Glow ✨</button>
+          <button type="button" class="fx-chip" data-beauty="soft-glam">Soft Glam</button>
+          <button type="button" class="fx-chip" data-beauty="studio">Bright Studio</button>
+        </div>
+        <div class="slider-row" style="margin-top:4px;">
+          <div class="slider-head"><span>Beauty Intensity</span><span id="fx-val-intensity">65%</span></div>
+          <input type="range" id="fx-intensity" min="0" max="100" value="65">
+        </div>
+
+        <div class="fx-group-label">Color / Mood Filter</div>
+        <div class="fx-chips" id="fx-filter-chips">
+          <button type="button" class="fx-chip active" data-filter="normal">Normal</button>
+          <button type="button" class="fx-chip" data-filter="warm">Golden</button>
+          <button type="button" class="fx-chip" data-filter="cool">Crisp</button>
+          <button type="button" class="fx-chip" data-filter="cinema">Cinema</button>
+          <button type="button" class="fx-chip" data-filter="vivid">Vivid</button>
+          <button type="button" class="fx-chip" data-filter="bw">B&amp;W</button>
+        </div>
+
+        <div class="fx-group-label">Studio Frame</div>
+        <div class="fx-chips" id="fx-frame-chips">
+          <button type="button" class="fx-chip active" data-frame="none">None</button>
+          <button type="button" class="fx-chip" data-frame="vignette">Soft Focus</button>
+          <button type="button" class="fx-chip" data-frame="ring">Studio Ring</button>
+          <button type="button" class="fx-chip" data-frame="warmglow">Sun Glow</button>
+          <button type="button" class="fx-chip" data-frame="bokeh">Bokeh</button>
+        </div>
+
+        <div class="fx-group-label">Camera Enhancers &amp; Quality</div>
+        <div class="fx-toggles">
+          <button type="button" class="fx-chip" id="fx-bg-blur">🫥 BG Blur</button>
+          <button type="button" class="fx-chip" id="fx-low-light">💡 Low-Light Boost</button>
+          <button type="button" class="fx-chip" id="fx-mirror">🪞 Mirror Send</button>
+          <button type="button" class="fx-chip" data-q="hd">HD 720p</button>
+          <button type="button" class="fx-chip active" data-q="balanced">480p</button>
+          <button type="button" class="fx-chip" data-q="saver">360p Saver</button>
+        </div>
+      </div>
+
+      <!-- Floating Emoji Reactions Bar -->
+      <div class="call-react-strip hidden" id="call-react-strip">
+        <button type="button" data-creact="👍">👍</button>
+        <button type="button" data-creact="❤️">❤️</button>
+        <button type="button" data-creact="😂">😂</button>
+        <button type="button" data-creact="👏">👏</button>
+        <button type="button" data-creact="🔥">🔥</button>
+      </div>
+
+      <div class="call-actions" id="call-incoming-actions">
+        <button class="call-btn hangup" id="btn-call-reject" type="button" title="Decline">📵</button>
+        <button class="call-btn accept" id="btn-call-accept" type="button" title="Accept">📞</button>
+      </div>
+      <div class="call-actions hidden" id="call-active-actions">
+        <button class="call-btn" id="btn-call-mute" type="button" title="Mute">🎤</button>
+        <button class="call-btn" id="btn-call-cam" type="button" title="Camera On/Off">📹</button>
+        <button class="call-btn" id="btn-call-fx" type="button" title="Beauty Filter &amp; FX">✨</button>
+        <button class="call-btn" id="btn-call-flip" type="button" title="Switch Camera">🔄</button>
+        <button class="call-btn" id="btn-call-screen" type="button" title="Share Screen">🖥️</button>
+        <button class="call-btn" id="btn-call-snap" type="button" title="Take Snapshot">📸</button>
+        <button class="call-btn" id="btn-call-hold" type="button" title="Hold / Pause">⏸️</button>
+        <button class="call-btn" id="btn-call-record" type="button" title="Record Call">⏺️</button>
+        <button class="call-btn hangup" id="btn-call-hangup" type="button" title="End Call">📵</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STATUS STORY VIEWER ==================== -->
+  <div id="story-viewer" class="story-viewer hidden">
+    <div class="story-progress"><div class="story-progress-fill" id="story-progress-fill"></div></div>
+    <div class="story-header">
+      <div class="avatar sm" id="sv-avatar">?</div>
+      <div style="flex:1;"><div style="font-weight:700;" id="sv-name">Name</div><div style="font-size:11.5px;opacity:0.75;" id="sv-time">Just now</div></div>
+      <span style="font-size:12px;opacity:0.8;" id="sv-views">👁 1</span>
+      <button type="button" class="icon-btn hidden" id="btn-sv-delete" style="color:#fff;">🗑️</button>
+      <button type="button" class="icon-btn" id="btn-sv-close" style="color:#fff;">✕</button>
+    </div>
+    <div class="story-stage" id="sv-stage"></div>
+  </div>
+
+  <!-- ==================== CREATE STATUS MODAL ==================== -->
+  <div id="modal-status" class="modal-backdrop hidden">
+    <div class="modal-card glass-strong">
+      <div class="modal-header"><h3>⭕ Naya Status (24h)</h3><button class="icon-btn" data-close="modal-status" type="button">✕</button></div>
+      <div class="modal-body">
+        <div class="story-bg-swatches" id="status-bg-swatches"></div>
+        <div class="field"><label>Text Status</label><textarea id="status-text-input" placeholder="Aaj ka update, offer ya wish likhein..." maxlength="300"></textarea></div>
+        <button type="button" class="btn btn-secondary btn-block btn-sm" id="btn-status-pick-img">🖼️ Ya Photo Status Upload karein</button>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-primary" id="btn-post-status">Post Status</button></div>
+    </div>
+  </div>
+
+  <!-- ==================== NEW GROUP MODAL ==================== -->
+  <div id="modal-group" class="modal-backdrop hidden">
+    <div class="modal-card glass-strong">
+      <div class="modal-header"><h3>👥 Naya Group Chat</h3><button class="icon-btn" data-close="modal-group" type="button">✕</button></div>
+      <div class="modal-body">
+        <div class="field"><label>Group Name *</label><input id="grp-name" type="text" placeholder="e.g. Shop Team / Family"></div>
+        <div class="field"><label>Description</label><input id="grp-bio" type="text" placeholder="Group info..."></div>
+        <label style="font-size:12px;font-weight:700;color:var(--text-muted);display:block;margin-bottom:6px;">Members chunein:</label>
+        <div class="checklist-box" id="grp-members-list"></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-primary" id="btn-save-group">Create Group</button></div>
+    </div>
+  </div>
+
+  <!-- ==================== THEME STUDIO MODAL ==================== -->
+  <div id="modal-theme" class="modal-backdrop hidden">
+    <div class="modal-card wide glass-strong">
+      <div class="modal-header"><h3>🎨 Theme Studio &amp; Customizer</h3><button class="icon-btn" data-close="modal-theme" type="button">✕</button></div>
+      <div class="modal-body">
+        <div class="studio-section"><h4>8 Built-in Premium Themes</h4><div class="theme-grid" id="theme-presets-grid"></div></div>
+        <div class="studio-section">
+          <h4>Custom Colors (Live Preview)</h4>
+          <div class="quick-swatches" id="accent-swatches"></div>
+          <div class="color-row"><span>Accent &amp; Gradient</span><div class="color-picker-wrap"><input type="color" id="cust-accent"><input type="color" id="cust-accent2"></div></div>
+          <div class="color-row"><span>Your Bubble / Text</span><div class="color-picker-wrap"><input type="color" id="cust-bubble-out"><input type="color" id="cust-bubble-out-text"></div></div>
+          <div class="color-row"><span>Received Bubble / Text</span><div class="color-picker-wrap"><input type="color" id="cust-bubble-in"><input type="color" id="cust-bubble-in-text"></div></div>
+          <div class="color-row"><span>Background Gradient (3)</span><div class="color-picker-wrap"><input type="color" id="cust-bg1"><input type="color" id="cust-bg2"><input type="color" id="cust-bg3"></div></div>
+          <div class="color-row"><span>Base Glass Mode</span><select id="cust-surface" style="padding:6px 10px;border-radius:10px;background:var(--input-bg);border:1px solid var(--divider);"><option value="auto">Auto</option><option value="light">Light Glass</option><option value="dark">Dark Glass</option></select></div>
+        </div>
+        <div class="studio-section">
+          <h4>Wallpaper &amp; Patterns</h4>
+          <div class="pattern-chips" id="pattern-chips">
+            <button type="button" class="pattern-chip active" data-pattern="doodles">Doodles</button>
+            <button type="button" class="pattern-chip" data-pattern="dots">Dots</button>
+            <button type="button" class="pattern-chip" data-pattern="grid">Grid</button>
+            <button type="button" class="pattern-chip" data-pattern="waves">Waves</button>
+            <button type="button" class="pattern-chip" data-pattern="bokeh">Bokeh</button>
+            <button type="button" class="pattern-chip" data-pattern="none">None</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-upload-wallpaper">🖼️ Custom Wallpaper</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-wallpaper">✕ Remove</button>
+          </div>
+          <div class="slider-row"><div class="slider-head"><span>Pattern Opacity</span><span id="val-wp-opacity">18%</span></div><input type="range" id="cust-wp-opacity" min="0" max="60" value="18"></div>
+          <div class="slider-row"><div class="slider-head"><span>Wallpaper Dim</span><span id="val-wp-dim">0%</span></div><input type="range" id="cust-wp-dim" min="0" max="65" value="0"></div>
+        </div>
+        <div class="studio-section">
+          <h4>Glass, Bubbles &amp; Font</h4>
+          <div class="slider-row"><div class="slider-head"><span>Glass Blur</span><span id="val-blur">24px</span></div><input type="range" id="cust-blur" min="0" max="40" value="24"></div>
+          <div class="slider-row"><div class="slider-head"><span>Glass Opacity</span><span id="val-alpha">66%</span></div><input type="range" id="cust-alpha" min="28" max="96" value="66"></div>
+          <div class="slider-row"><div class="slider-head"><span>Bubble Radius</span><span id="val-radius">18px</span></div><input type="range" id="cust-radius" min="6" max="26" value="18"></div>
+          <div class="slider-row"><div class="slider-head"><span>Font Size</span><span id="val-fontsize">14.5px</span></div><input type="range" id="cust-fontsize" min="12" max="20" step="0.5" value="14.5"></div>
+          <div class="color-row"><span>Font Style</span><select id="cust-font" style="padding:6px 10px;border-radius:10px;background:var(--input-bg);border:1px solid var(--divider);"><option value="system">System Glass</option><option value="rounded">Soft Rounded</option><option value="clean">Clean Geometric</option><option value="serif">Classic Serif</option><option value="mono">Coder Mono</option></select></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-theme">⬇️ Export</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-import-theme">⬆️ Import</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-reset-theme">↺ Reset</button>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-sync-theme">☁️ Save &amp; Sync</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN PANEL (INCLUDES APPROVALS, SMS OTP, BROADCAST, BACKEND URL!) ==================== -->
+  <div id="modal-admin" class="modal-backdrop hidden">
+    <div class="modal-card wide glass-strong">
+      <div class="modal-header"><h3>🛡️ Admin Control Panel</h3><button class="icon-btn" data-close="modal-admin" type="button">✕</button></div>
+      <div class="modal-body">
+        <div class="stats-grid" id="admin-stats"></div>
+        <div class="admin-tabs">
+          <button class="admin-tab active" data-atab="approvals" type="button">Approvals <span id="atab-badge"></span></button>
+          <button class="admin-tab" data-atab="users" type="button">Users</button>
+          <button class="admin-tab" data-atab="broadcast" type="button">Broadcast</button>
+          <button class="admin-tab" data-atab="global" type="button">OTP &amp; Global</button>
+          <button class="admin-tab" data-atab="server" type="button">Server URL</button>
+          <button class="admin-tab" data-atab="backup" type="button">Backup</button>
+        </div>
+
+        <!-- 1. Pending OTP Approvals & Active Manual OTPs -->
+        <div id="admin-tab-approvals">
+          <div id="admin-active-otps" class="studio-section hidden"></div>
+          <div id="admin-approvals-list"></div>
+        </div>
+
+        <!-- 2. Users Management -->
+        <div id="admin-tab-users" class="hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;">
+            <strong style="font-size:13.5px;">Clients &amp; Friends</strong>
+            <button class="btn btn-primary btn-sm" id="btn-admin-new-user" type="button">+ New User</button>
+          </div>
+          <div id="admin-user-form-wrap" class="studio-section hidden">
+            <h4 id="admin-uf-title">Add User</h4>
+            <input type="hidden" id="auf-id">
+            <div class="field-row">
+              <div class="field"><label>Full Name *</label><input id="auf-name" type="text"></div>
+              <div class="field"><label>Username *</label><input id="auf-username" type="text" autocapitalize="none"></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Password (blank=keep)</label><input id="auf-password" type="password"></div>
+              <div class="field"><label>Role</label><select id="auf-role"><option value="user">Client / Friend</option><option value="admin">Admin</option></select></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Mobile</label><input id="auf-phone" type="tel"></div>
+              <div class="field"><label>Client Tag</label><select id="auf-tag"><option value="">None</option><option value="Repair">Repair</option><option value="CSC">CSC</option><option value="VIP">VIP</option><option value="Friend">Friend</option><option value="Due">Payment Due</option></select></div>
+            </div>
+            <div class="field"><label>Bio</label><input id="auf-bio" type="text"></div>
+            <div class="toggle-row"><div><div class="toggle-label">Friends chat allowed</div></div><button type="button" class="switch on" id="auf-chatall"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Account Active</div></div><button type="button" class="switch on" id="auf-active"></button></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-auf-cancel">Cancel</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-auf-save">Save</button>
+            </div>
+          </div>
+          <div id="admin-users-list"></div>
+        </div>
+
+        <!-- 3. Broadcast -->
+        <div id="admin-tab-broadcast" class="hidden">
+          <div class="field"><label>Broadcast Message (Har selected client ko single chat mein jayega)</label><textarea id="bc-text" placeholder="Notice, offer ya festival wish likhein..."></textarea></div>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bc-all">Select All</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bc-none">Clear</button>
+          </div>
+          <div class="checklist-box" id="bc-users-list"></div>
+          <button type="button" class="btn btn-primary btn-block" id="btn-send-broadcast" style="margin-top:10px;">📢 Send Broadcast</button>
+        </div>
+
+        <!-- 4. Global + OTP Gateway + TURN Settings -->
+        <div id="admin-tab-global" class="hidden">
+          <div class="field-row">
+            <div class="field"><label>App Name</label><input id="aset-name" type="text"></div>
+            <div class="field"><label>Max Upload (MB)</label><input id="aset-maxmb" type="number" min="1" max="20"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Welcome Tagline</label><input id="aset-tagline" type="text"></div>
+            <div class="field"><label>Sync Interval (ms)</label><input id="aset-poll" type="number" min="1500" max="15000" step="100"></div>
+          </div>
+          <div class="toggle-row"><div><div class="toggle-label">Friends Mode (Users can chat each other)</div></div><button type="button" class="switch on" id="aset-allowall"></button></div>
+          <div class="toggle-row"><div><div class="toggle-label">Allow Mobile OTP Registration</div></div><button type="button" class="switch on" id="aset-otp-allow"></button></div>
+          <div class="toggle-row"><div><div class="toggle-label">Require Admin Approval for new OTP users</div><div class="toggle-sub">ON = Naye user ko Admin approve karne par hi chat milega</div></div><button type="button" class="switch on" id="aset-require-approval"></button></div>
+
+          <div class="studio-section" style="margin-top:10px;">
+            <h4>Mobile OTP SMS Gateway &amp; Admin Alerts</h4>
+            <div class="field"><label>SMS Provider</label><select id="aset-sms-provider"><option value="none">Zero-Cost Manual (Admin sees OTP in Approvals)</option><option value="fast2sms">Fast2SMS (India)</option><option value="msg91">MSG91 (India)</option><option value="webhook">Custom HTTPS Webhook</option></select></div>
+            <div class="field-row">
+              <div class="field"><label>SMS API Key</label><input id="aset-sms-key" type="password" placeholder="Optional"></div>
+              <div class="field"><label>MSG91 Template ID</label><input id="aset-sms-tpl" type="text" placeholder="Optional"></div>
+            </div>
+            <div class="field"><label>Webhook URL (if Webhook selected)</label><input id="aset-webhook-url" type="url" placeholder="https://..."></div>
+            <div class="field-row">
+              <div class="field"><label>Admin Alert Email</label><input id="aset-admin-email" type="email" placeholder="you@gmail.com"></div>
+              <div class="field"><label>Telegram Chat ID</label><input id="aset-tg-chat" type="text" placeholder="Optional"></div>
+            </div>
+            <div class="field"><label>Telegram Bot Token (Free instant alerts!)</label><input id="aset-tg-token" type="password" placeholder="Optional"></div>
+            <div class="toggle-row"><div><div class="toggle-label">Show OTP inside app (Testing ONLY!)</div><div class="toggle-sub">Production mein OFF rakhein</div></div><button type="button" class="switch" id="aset-test-otp"></button></div>
+          </div>
+
+          <div class="studio-section">
+            <h4>Optional TURN Server (4G/5G Video Calls)</h4>
+            <div class="field"><label>TURN URL</label><input id="aset-turn-url" type="text" placeholder="turn:global.relay.metered.ca:80"></div>
+            <div class="field-row">
+              <div class="field"><label>TURN Username</label><input id="aset-turn-user" type="text"></div>
+              <div class="field"><label>TURN Credential</label><input id="aset-turn-pass" type="text"></div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" id="btn-admin-save-settings">Save All Global Settings</button>
+        </div>
+
+        <!-- 5. Server URL (Strictly ADMIN-ONLY!) -->
+        <div id="admin-tab-server" class="hidden">
+          <p style="font-size:12.5px;color:var(--text-muted);line-height:1.55;">
+            Yeh setting <strong>sirf Admin</strong> ko dikhai deti hai — normal users ise kabhi dekh ya edit nahi kar sakte. Production mein ise <code>config.js</code> mein set karein.
+          </p>
+          <div class="field"><label>Google Apps Script Web App URL (<code>/exec</code>)</label><input id="admin-server-url-input" type="url" placeholder="https://script.google.com/macros/s/XXXX/exec"></div>
+          <div id="admin-server-test-res" style="font-size:12.5px;font-weight:700;margin-bottom:10px;"></div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-secondary" id="btn-admin-test-server">Test Connection</button>
+            <button type="button" class="btn btn-primary" id="btn-admin-save-server">Save Server URL</button>
+          </div>
+        </div>
+
+        <!-- 6. Backup Export + Restore -->
+        <div id="admin-tab-backup" class="hidden">
+          <div class="studio-section">
+            <h4>Export Complete Database Backup</h4>
+            <p style="font-size:12.5px;color:var(--text-muted);">Users, Groups, Messages, Calls, Statuses &amp; Approvals ka JSON backup.</p>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-admin-export-backup">⬇️ Download JSON Backup</button>
+          </div>
+          <div class="studio-section">
+            <h4>Restore / Merge Messages from Backup</h4>
+            <p style="font-size:12.5px;color:var(--text-muted);">Duplicate messages skip karke naye messages wapas Google Sheet mein merge karta hai.</p>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-import-backup">⬆️ Import Backup JSON</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== OWNER-ONLY HIDDEN SERVER SETUP (Only via ?admin_setup=1!) ==================== -->
+  <div id="modal-owner-server" class="modal-backdrop hidden">
+    <div class="modal-card glass-strong">
+      <div class="modal-header"><h3>⚙️ Initial Owner Setup</h3><button class="icon-btn" data-close="modal-owner-server" type="button">✕</button></div>
+      <div class="modal-body">
+        <div class="field"><label>Apps Script Web App URL</label><input id="owner-server-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"></div>
+        <div id="owner-server-res" style="font-size:12.5px;font-weight:700;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="btn-owner-save-server">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PROFILE MODAL (NO SERVER URL!) ==================== -->
+  <div id="modal-profile" class="modal-backdrop hidden">
+    <div class="modal-card glass-strong">
+      <div class="modal-header"><h3>👤 Meri Profile &amp; Settings</h3><button class="icon-btn" data-close="modal-profile" type="button">✕</button></div>
+      <div class="modal-body">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:9px;margin-bottom:14px;">
+          <div class="avatar lg" id="prof-avatar-preview">S</div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-upload-dp">📷 Profile Photo (DP) Upload</button>
+          <div class="avatar-colors" id="prof-colors"></div>
+        </div>
+        <div class="field"><label>Display Name</label><input id="prof-name" type="text"></div>
+        <div class="field"><label>Phone</label><input id="prof-phone" type="tel"></div>
+        <div class="field"><label>Bio / Status</label><input id="prof-bio" type="text" maxlength="140"></div>
+        <button type="button" class="btn btn-primary btn-block" id="btn-save-profile">Save Profile</button>
+
+        <div class="studio-section" style="margin-top:14px;">
+          <h4>🔒 4-Digit App Lock PIN</h4>
+          <div class="field-row">
+            <input id="pin-set-input" type="password" inputmode="numeric" maxlength="4" placeholder="Set 4-digit PIN">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-set-pin">Enable PIN</button>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm hidden" id="btn-disable-pin" style="margin-top:6px;">Remove PIN Lock</button>
+        </div>
+
+        <div class="studio-section">
+          <h4>⚡ Slash Quick Replies (/cmd)</h4>
+          <div id="qr-list" style="margin-bottom:8px;"></div>
+          <div class="field-row">
+            <input id="qr-cmd" type="text" placeholder="/cmd">
+            <input id="qr-text" type="text" placeholder="Reply text...">
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-add-qr" style="margin-top:6px;">+ Add Template</button>
+        </div>
+
+        <div class="studio-section">
+          <h4>Change Password</h4>
+          <div class="field-row">
+            <input id="prof-old-pw" type="password" placeholder="Current password">
+            <input id="prof-new-pw" type="password" placeholder="New password">
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-change-pw" style="margin-top:6px;">Update Password</button>
+        </div>
+        <button type="button" class="btn btn-danger btn-block" id="btn-logout">🚪 Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONTACT / GROUP INFO + SHARED MEDIA GALLERY ==================== -->
+  <div id="modal-peer" class="modal-backdrop hidden">
+    <div class="modal-card glass-strong">
+      <div class="modal-header"><h3 id="pinfo-title">ℹ️ Info</h3><button class="icon-btn" data-close="modal-peer" type="button">✕</button></div>
+      <div class="modal-body">
+        <div style="text-align:center;">
+          <div class="avatar xl" id="pinfo-avatar" style="margin:0 auto 10px;">?</div>
+          <h3 id="pinfo-name" style="margin:0 0 2px;">Name</h3>
+          <div id="pinfo-username" style="font-size:12.5px;color:var(--text-muted);margin-bottom:4px;">@user</div>
+          <div id="pinfo-status" style="font-size:12.5px;font-weight:700;margin-bottom:10px;">Offline</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:14px;">
+            <button type="button" class="btn btn-primary btn-sm" id="pinfo-voice-call">📞 Call</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="pinfo-video-call">📹 Video</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="pinfo-mute-btn">🔕 Mute</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="pinfo-archive-btn">🗄️ Archive</button>
+          </div>
+        </div>
+
+        <div class="studio-section">
+          <div style="font-size:11.5px;color:var(--text-muted);">Bio</div><div id="pinfo-bio" style="font-size:13.5px;font-weight:600;margin-bottom:8px;">-</div>
+          <div id="pinfo-phone-wrap"><div style="font-size:11.5px;color:var(--text-muted);">Phone</div><div id="pinfo-phone" style="font-size:13.5px;font-weight:600;">-</div></div>
+          <div id="pinfo-members-wrap" class="hidden" style="margin-top:8px;"><div style="font-size:11.5px;color:var(--text-muted);margin-bottom:4px;">Group Members</div><div id="pinfo-members-list"></div></div>
+        </div>
+
+        <div class="studio-section">
+          <h4>Shared Media, Docs &amp; Links</h4>
+          <div class="admin-tabs">
+            <button type="button" class="admin-tab active" data-mtab="photos">Photos</button>
+            <button type="button" class="admin-tab" data-mtab="docs">Docs</button>
+            <button type="button" class="admin-tab" data-mtab="links">Links</button>
+          </div>
+          <div id="shared-media-body"></div>
+        </div>
+
+        <div class="studio-section">
+          <div class="color-row"><span>Disappearing Messages</span><select id="pinfo-disappear" style="padding:5px 8px;border-radius:9px;background:var(--input-bg);border:1px solid var(--divider);"><option value="0">Off</option><option value="1">24 Hours</option><option value="7">7 Days</option><option value="30">30 Days</option></select></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="pinfo-export-txt">⬇️ Export TXT</button>
+            <button type="button" class="btn btn-danger btn-sm" id="pinfo-clear-chat">🧹 Clear Chat</button>
+            <button type="button" class="btn btn-danger btn-sm" id="pinfo-block-btn">🚫 Block</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CAMERA, MESSAGE INFO, FORWARD, LIGHTBOX ==================== -->
+  <div id="modal-camera" class="modal-backdrop hidden">
+    <div class="modal-card glass-strong">
+      <div class="modal-header"><h3>📷 Live Camera</h3><button class="icon-btn" id="btn-close-camera" type="button">✕</button></div>
+      <div class="modal-body">
+        <div class="cam-stage"><video id="cam-video" autoplay playsinline muted></video><img id="cam-preview" class="hidden" alt="Preview"></div>
+        <div class="field hidden" id="cam-caption-wrap" style="margin-top:10px;"><input id="cam-caption" type="text" placeholder="Caption (optional)..."></div>
+        <div class="cam-controls" id="cam-live-controls">
+          <button class="btn btn-secondary btn-sm" id="btn-cam-flip" type="button">🔄 Flip</button>
+          <button class="shutter-btn" id="btn-cam-snap" type="button" title="Capture"></button>
+          <button class="btn btn-secondary btn-sm" id="btn-cam-fallback" type="button">📁 File</button>
+        </div>
+        <div class="cam-controls hidden" id="cam-review-controls">
+          <button class="btn btn-secondary" id="btn-cam-retake" type="button">↺ Retake</button>
+          <button class="btn btn-primary" id="btn-cam-send" type="button">📤 Send Photo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-msg-info" class="modal-backdrop hidden">
+    <div class="modal-card glass-strong">
+      <div class="modal-header"><h3>ℹ️ Message Info</h3><button class="icon-btn" data-close="modal-msg-info" type="button">✕</button></div>
+      <div class="modal-body" id="msg-info-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-forward" class="modal-backdrop hidden">
+    <div class="modal-card glass-strong">
+      <div class="modal-header"><h3>↪️ Forward Message</h3><button class="icon-btn" data-close="modal-forward" type="button">✕</button></div>
+      <div class="modal-body" id="forward-list"></div>
+    </div>
+  </div>
+
+  <div id="modal-lightbox" class="modal-backdrop hidden">
+    <div class="lightbox-bar">
+      <a id="lightbox-dl" href="#" target="_blank" rel="noopener" title="Download">⬇️</a>
+      <button class="icon-btn" data-close="modal-lightbox" type="button">✕</button>
+    </div>
+    <img id="lightbox-img" class="lightbox-img" src="" alt="Preview">
+  </div>
+
+  <!-- Scripts -->
+  <script src="./config.js"></script>
+  <script src="./idb.js"></script>
+  <script src="./video-fx.js"></script>
+  <script src="./webrtc.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
